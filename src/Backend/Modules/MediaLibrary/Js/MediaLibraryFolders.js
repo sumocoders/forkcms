@@ -60,7 +60,7 @@ jsBackend.mediaLibraryFolders = {
           // update folders
           jsBackend.mediaLibraryFolders.updateFolders(json.data.id)
 
-          $addFolderDialog.modal('hide')
+          jsBackend.modal.hide($addFolderDialog)
         }
       })
     })
@@ -71,7 +71,7 @@ jsBackend.mediaLibraryFolders = {
       e.preventDefault()
 
       // open dialog
-      $addFolderDialog.modal('show')
+      jsBackend.modal.show($addFolderDialog)
 
       // Focus the text field
       $('#addFolderTitle').focus()
@@ -124,7 +124,7 @@ jsBackend.mediaLibraryFolders = {
           if (selectFolderId) {
             $('#uploadMediaFolderId').val(selectFolderId)
           } else {
-            $('#uploadMediaFolderId option:eq(0)').attr('selected', 'selected')
+            $('#uploadMediaFolderId option:eq(0)').prop('selected', true)
           }
 
           // update boxes
