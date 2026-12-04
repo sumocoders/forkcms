@@ -269,11 +269,15 @@ jsFrontend.forms = {
       const id = $(event.currentTarget).attr('id')
 
       // show tooltip
-      $('label[for="' + id + '"]').find('abbr').tooltip('show')
+      $('label[for="' + id + '"]').find('abbr').each(function () {
+        bootstrap.Tooltip.getOrCreateInstance(this).show()
+      })
 
       // hide tooltip after 1 second
       setTimeout(function () {
-        $('label[for="' + id + '"]').find('abbr').tooltip('hide')
+        $('label[for="' + id + '"]').find('abbr').each(function () {
+          bootstrap.Tooltip.getOrCreateInstance(this).hide()
+        })
       }, 1000)
     })
   },
@@ -359,7 +363,7 @@ jsFrontend.forms = {
         jsFrontend.locale.loc('MonthShort11'), jsFrontend.locale.loc('MonthShort12')
       ]
 
-      if ($.isFunction($.fn.datepicker)) {
+      if (typeof $.fn.datepicker === 'function') {
         $inputDatefieldNormal.each(function () {
           // Create a hidden clone (before datepicker init!), which will contain the actual value
           const clone = $(this).clone()

@@ -1,7 +1,7 @@
 /**
  * Interaction for the pages module
  */
-/* global pageID, CKEDITOR, extrasById, extrasData, ss, templates, initDefaults, selectedId */
+/* global pageID, CKEDITOR, extrasById, extrasData, ss, templates, initDefaults */
 
 jsBackend.pages = {
   // init, something like a constructor
@@ -25,9 +25,9 @@ jsBackend.pages = {
     // show / hide the remove from search index checkbox on change
     $('#authRequired').on('change', function (e) {
       if ($(this).is(':checked')) {
-        $('[data-role="remove-from-search-index"]').removeClass('hidden')
+        $('[data-role="remove-from-search-index"]').removeClass('d-none')
       } else {
-        $('[data-role="remove-from-search-index"]').addClass('hidden')
+        $('[data-role="remove-from-search-index"]').addClass('d-none')
       }
     }).trigger('change')
 
@@ -64,8 +64,9 @@ jsBackend.pages.move = {
         $typeSelect.find('[value=after]').addClass('disabled').prop('disabled', true)
       }
 
-      if ($typeSelect.find('option[value="' + selectedValue + '"]').is(':disabled')) {
-        selectedValue = $typeSelectOptions.not(':disabled').first().val()
+      // check the option itself: jQuery 4 uses the native :disabled, which also matches every option of a disabled select
+      if ($typeSelect.find('option[value="' + selectedValue + '"]').prop('disabled')) {
+        selectedValue = $typeSelectOptions.filter(function () { return !this.disabled }).first().val()
       }
 
       $typeSelect.val(selectedValue)
@@ -89,7 +90,8 @@ jsBackend.pages.move = {
         $pagesSelect.find('optgroup[label="' + $visiblePages.first().attr('data-tree-label') + '"]').show()
       }
 
-      if ($pagesSelect.find('option[value="' + selectedValue + '"]').is(':disabled')) {
+      // check the option itself: jQuery 4 uses the native :disabled, which also matches every option of a disabled select
+      if ($pagesSelect.find('option[value="' + selectedValue + '"]').prop('disabled')) {
         selectedValue = 0
       }
 
@@ -203,7 +205,7 @@ jsBackend.pages.extras = {
     block.appendTo($('#editContent'))
 
     // get block visibility
-    var visible = blockVisibility.attr('checked')
+    var visible = blockVisibility.is(':checked')
 
     // add visual representation of block to template visualisation
     var addedVisual = jsBackend.pages.extras.addBlockVisual(selectedPosition, index, selectedExtraId, visible, selectedExtraType, selectedExtraData)
@@ -272,9 +274,9 @@ jsBackend.pages.extras = {
       blockHTML += '<span class="templateDescription">' + utils.string.htmlEncode(description) + '</span>'
     }
     blockHTML += '<div class="btn-group buttonHolder">' +
-      '<button class="btn btn-default btn-icon-only btn-xs toggleVisibility"><span class="fa fa-' + (visible ? 'eye' : 'eye-slash') + '" aria-hidden="true"></span><span class="sr-only">' + (visible ? jsBackend.locale.lbl('Hide') : jsBackend.locale.lbl('Show')) + '</span></span></button>' +
-      '<a href="' + (editLink || '#') + '" class="' + linkClass + 'btn btn-primary btn-icon-only btn-xs' + '"' + (showEditLink ? ' target="_blank" rel="noopener noreferrer"' : '') + (showEditLink ? '' : ' onclick="return false;"') + ((showEditLink) || extraId === 0 ? '' : 'style="display: none;" ') + '><span class="fa fa-pencil" aria-hidden="true"></span><span class="sr-only">' + jsBackend.locale.lbl('EditContent') + '</span></a>' +
-      '<button class="deleteBlock btn btn-danger btn-icon-only btn-xs"><span class="fa fa-trash-o" aria-hidden="true"></span><span class="sr-only">' + jsBackend.locale.lbl('DeleteBlock') + '</span></button>' +
+      '<button class="btn btn-secondary btn-icon-only btn-sm toggleVisibility"><span class="fa fa-' + (visible ? 'eye' : 'eye-slash') + '" aria-hidden="true"></span><span class="visually-hidden">' + (visible ? jsBackend.locale.lbl('Hide') : jsBackend.locale.lbl('Show')) + '</span></span></button>' +
+      '<a href="' + (editLink || '#') + '" class="' + linkClass + 'btn btn-primary btn-icon-only btn-sm' + '"' + (showEditLink ? ' target="_blank" rel="noopener noreferrer"' : '') + (showEditLink ? '' : ' onclick="return false;"') + ((showEditLink) || extraId === 0 ? '' : 'style="display: none;" ') + '><span class="fa fa-pencil" aria-hidden="true"></span><span class="visually-hidden">' + jsBackend.locale.lbl('EditContent') + '</span></a>' +
+      '<button class="deleteBlock btn btn-danger btn-icon-only btn-sm"><span class="fa fa-trash-can" aria-hidden="true"></span><span class="visually-hidden">' + jsBackend.locale.lbl('DeleteBlock') + '</span></button>' +
       '</div>' +
       '</div>'
 
@@ -324,7 +326,7 @@ jsBackend.pages.extras = {
       e.preventDefault()
 
       // grab the content
-      var content = $('#html').val()
+      var content = jsBackend.ckeditor.getData($('#html'))
 
       // save content
       jsBackend.pages.extras.setContent(index, content)
@@ -333,7 +335,7 @@ jsBackend.pages.extras = {
       jsBackend.pages.template.original = false
 
       // close dialog
-      $('#blockHtml').modal('hide')
+      jsBackend.modal.hide($('#blockHtml'))
 
       // set focus on position add block button after the modal is closed
       $('#blockHtml').on('hidden.bs.modal', function (e) {
@@ -348,7 +350,7 @@ jsBackend.pages.extras = {
       jsBackend.pages.extras.setContent(index, previousContent)
 
       // close the dialog
-      $('#blockHtml').modal('hide')
+      jsBackend.modal.hide($('#blockHtml'))
 
       // set focus on position add block button after the modal is closed
       $('#blockHtml').on('hidden.bs.modal', function (e) {
@@ -363,9 +365,21 @@ jsBackend.pages.extras = {
         return
       }
 
-      // set content in editor
-      CKEDITOR.instances['html'].setData(previousContent)
-    }).modal('show')
+      var editor = CKEDITOR.instances['html']
+
+      if (editor.mode === 'wysiwyg') {
+        editor.setData(previousContent)
+
+        return
+      }
+
+      // the editor instance is shared between all blocks and keeps the mode of the previous block,
+      // the Source view does not pick up setData(), so switch back to WYSIWYG before setting the content
+      editor.setMode('wysiwyg', function () {
+        editor.setData(previousContent)
+      })
+    })
+    jsBackend.modal.show($('#blockHtml'))
   },
 
   // hide fallback
@@ -391,7 +405,7 @@ jsBackend.pages.extras = {
       // loop modules
       for (var i in extrasData) {
         // add option if needed
-        if (typeof extrasData[i]['items'][selectedType] !== 'undefined') $('#extraModule').append('<option value="' + extrasData[i].value + '">' + extrasData[i].name + '</option>')
+        if (typeof extrasData[i]['items'][selectedType] !== 'undefined') $('#extraModule').append('<option value="' + utils.string.htmlEncode(extrasData[i].value) + '">' + utils.string.htmlEncode(extrasData[i].name) + '</option>')
       }
 
       // show
@@ -540,7 +554,7 @@ jsBackend.pages.extras = {
     }
 
     // enable/disable blocks
-    $('#extraType option[value=block]').attr('disabled', !enabled)
+    $('#extraType option[value=block]').prop('disabled', !enabled)
 
     // set type
     $('#extraType').val($('#extraType').val())
@@ -581,7 +595,8 @@ jsBackend.pages.extras = {
           if (isUserTemplate && index) {
             $('.templatePositionCurrentType[data-block-id=' + index + '] .editUserTemplate').click()
           }
-        }).modal('hide')
+        })
+        jsBackend.modal.hide($('#addBlock'))
 
         // set focus on position add block button after the modal is closed
         $('#addBlock').on('hidden.bs.modal', function (e) {
@@ -594,7 +609,7 @@ jsBackend.pages.extras = {
         }
       })
 
-      $('#addBlock').modal('show')
+      jsBackend.modal.show($('#addBlock'))
     }
   },
   editUserTemplate: function (e) {
@@ -661,7 +676,7 @@ jsBackend.pages.extras = {
       // edit content = template is no longer original
       jsBackend.pages.template.original = false
 
-      $('#addUserTemplate').modal('hide')
+      jsBackend.modal.hide($('#addUserTemplate'))
 
       // set focus on position add block button after the modal is closed
       $('#addUserTemplate').on('hidden.bs.modal', function (e) {
@@ -673,7 +688,7 @@ jsBackend.pages.extras = {
       $('body > div > input[name="file"]').parent().remove()
       $('#userTemplatePlaceholder').html('')
     })
-    $modal.modal('show')
+    jsBackend.modal.show($modal)
   },
 
   /**
@@ -692,20 +707,20 @@ jsBackend.pages.extras = {
    * Creates the html for a normal link
    */
   getLinkFieldHtml: function (text, url, label, key) {
-    var html = '<div class="panel panel-default" id="user-template-link-' + key + '">'
+    var html = '<div class="card" id="user-template-link-' + key + '">'
 
-    html += '<div class="panel-heading">'
-    html += '<h2 class="panel-title">' + label + '</h2>'
+    html += '<div class="card-header">'
+    html += '<h2 class="card-title">' + label + '</h2>'
     html += '</div>'
 
-    html += '<div class="panel-body">'
+    html += '<div class="card-body">'
 
-    html += '<div class="form-group">'
+    html += '<div class="mb-4">'
     html += '<label>' + label + '</label>'
     html += '<input data-ft-label="' + label + '" type="text" class="form-control" value="' + text + '"/>'
     html += '</div>'
 
-    html += '<div class="form-group last">'
+    html += '<div>'
     html += '<label>URL</label>'
     html += '<input data-ft-url="' + label + '" type="url" class="form-control" value="' + url + '"/>'
     html += '</div>'
@@ -721,15 +736,15 @@ jsBackend.pages.extras = {
    * Creates the html for a link without content
    */
   getLinkWithoutContentFieldHtml: function (url, label, key) {
-    var html = '<div class="panel panel-default" id="user-template-link-without-content-' + key + '">'
+    var html = '<div class="card" id="user-template-link-without-content-' + key + '">'
 
-    html += '<div class="panel-heading">'
-    html += '<h2 class="panel-title">' + label + '</h2>'
+    html += '<div class="card-header">'
+    html += '<h2 class="card-title">' + label + '</h2>'
     html += '</div>'
 
-    html += '<div class="panel-body">'
+    html += '<div class="card-body">'
 
-    html += '<div class="form-group last">'
+    html += '<div>'
     html += '<input data-ft-url="' + label + '" type="url" class="form-control" value="' + url + '"/>'
     html += '</div>'
 
@@ -744,15 +759,15 @@ jsBackend.pages.extras = {
    * Creates the html for a text field
    */
   getTextFieldHtml: function (text, label, key) {
-    var html = '<div class="panel panel-default" id="user-template-text-' + key + '">'
+    var html = '<div class="card" id="user-template-text-' + key + '">'
 
-    html += '<div class="panel-heading">'
-    html += '<h2 class="panel-title">' + label + '</h2>'
+    html += '<div class="card-header">'
+    html += '<h2 class="card-title">' + label + '</h2>'
     html += '</div>'
 
-    html += '<div class="panel-body">'
+    html += '<div class="card-body">'
 
-    html += '<div class="form-group last">'
+    html += '<div>'
     html += '<input data-ft-label="' + label + '" type="text" class="form-control" value="' + text.trim() + '" />'
     html += '</div>'
 
@@ -767,15 +782,15 @@ jsBackend.pages.extras = {
    * Creates the html for a text area
    */
   getTextAreaFieldHtml: function (text, label, key) {
-    var html = '<div class="panel panel-default panel-editor" id="user-template-textarea-' + key + '">'
+    var html = '<div class="card card-editor" id="user-template-textarea-' + key + '">'
 
-    html += '<div class="panel-heading">'
-    html += '<h2 class="panel-title">' + label + '</h2>'
+    html += '<div class="card-header">'
+    html += '<h2 class="card-title">' + label + '</h2>'
     html += '</div>'
 
-    html += '<div class="panel-body">'
+    html += '<div class="card-body">'
 
-    html += '<div class="form-group last">'
+    html += '<div>'
     html += '<textarea class="form-control" data-ft-label="' + label + '" cols="83" rows="15">' + text.trim() + '</textarea>'
     html += '</div>'
 
@@ -790,15 +805,15 @@ jsBackend.pages.extras = {
    * Creates the html for an anchor field
    */
   getAnchorFieldHtml: function (text, label, key) {
-    var html = '<div class="panel panel-default" id="user-template-anchor-' + key + '">'
+    var html = '<div class="card" id="user-template-anchor-' + key + '">'
 
-    html += '<div class="panel-heading">'
-    html += '<h2 class="panel-title">' + label + '</h2>'
+    html += '<div class="card-header">'
+    html += '<h2 class="card-title">' + label + '</h2>'
     html += '</div>'
 
-    html += '<div class="panel-body">'
+    html += '<div class="card-body">'
 
-    html += '<div class="form-group last">'
+    html += '<div>'
     html += '<input data-ft-anchor="' + label + '" type="text" class="form-control" value="' + text + '" />'
     html += '</div>'
 
@@ -813,15 +828,15 @@ jsBackend.pages.extras = {
    * Creates the html for an editor
    */
   getEditorFieldHtml: function (text, label, key) {
-    var html = '<div class="panel panel-default panel-editor" id="user-template-editor-' + key + '">'
+    var html = '<div class="card card-editor" id="user-template-editor-' + key + '">'
 
-    html += '<div class="panel-heading">'
-    html += '<h2 class="panel-title">' + label + '</h2>'
+    html += '<div class="card-header">'
+    html += '<h2 class="card-title">' + label + '</h2>'
     html += '</div>'
 
-    html += '<div class="panel-body">'
+    html += '<div class="card-body">'
 
-    html += '<div class="form-group last">'
+    html += '<div>'
     html += '<textarea id="user-template-cke-' + key + '" data-ft-label="' + label + '" cols="83" rows="15" class="inputEditor form-control">' + text.trim() + '</textarea>'
     html += '</div>'
 
@@ -836,16 +851,16 @@ jsBackend.pages.extras = {
    * Creates the html for an image field
    */
   getImageFieldHtml: function (src, alt, label, isVisible, optionalHide, key) {
-    var html = '<div class="panel panel-default" id="user-template-image-' + key + '">'
+    var html = '<div class="card" id="user-template-image-' + key + '">'
 
-    html += '<div class="panel-heading">'
-    html += '<h2 class="panel-title">' + label + '</h2>'
+    html += '<div class="card-header">'
+    html += '<h2 class="card-title">' + label + '</h2>'
     html += '</div>'
 
-    html += '<div class="panel-body clearfix">'
+    html += '<div class="card-body clearfix">'
 
-    html += '<div class="form-group thumbnail">'
-    html += '<img class="img-responsive"' + (isVisible ? '' : ' style="display: none;"') + ' src="' + src + '" />'
+    html += '<div class="mb-4 thumbnail">'
+    html += '<img class="img-fluid"' + (isVisible ? '' : ' style="display: none;"') + ' src="' + src + '" />'
     html += '<div class="caption" id="ajax-upload-' + key + '">'
     html += '<label>' + label + '</label>'
     // this will be replaced by the ajax uploader
@@ -853,12 +868,12 @@ jsBackend.pages.extras = {
     html += '</div>'
     html += '</div>'
 
-    html += '<div class="form-group">'
+    html += '<div class="mb-4">'
     html += '<label for="alt' + key + '">Alt attribute</label>'
     html += '<input class="form-control" type="text" id="alt' + key + '" value="' + alt + '" />'
     html += '</div>'
 
-    html += '<div class="checkbox"' + (optionalHide ? '' : ' style="display: none;"') + '>'
+    html += '<div class="form-check"' + (optionalHide ? '' : ' style="display: none;"') + '>'
     html += '<label><input type="checkbox"' + (isVisible ? 'checked' : '') + '/> ' + jsBackend.locale.lbl('ShowImage') + '</label>'
     html += '</div>'
 
@@ -873,16 +888,16 @@ jsBackend.pages.extras = {
    * Creates the html for an image background field
    */
   getImageBackgroundFieldHtml: function (src, label, key) {
-    var html = '<div class="panel panel-default" id="user-template-image-background-' + key + '">'
+    var html = '<div class="card" id="user-template-image-background-' + key + '">'
 
-    html += '<div class="panel-heading">'
-    html += '<h2 class="panel-title">' + label + '</h2>'
+    html += '<div class="card-header">'
+    html += '<h2 class="card-title">' + label + '</h2>'
     html += '</div>'
 
-    html += '<div class="panel-body clearfix">'
+    html += '<div class="card-body clearfix">'
 
-    html += '<div class="form-group thumbnail">'
-    html += '<img class="img-responsive"' + ' src="' + src + '" />'
+    html += '<div class="mb-4 thumbnail">'
+    html += '<img class="img-fluid"' + ' src="' + src + '" />'
     html += '<div class="caption" id="ajax-upload-' + key + '">'
     html += '<label>' + label + '</label>'
     // this will be replaced by the ajax uploader
@@ -1142,7 +1157,7 @@ jsBackend.pages.extras = {
     if ($element.is('[data-ft-type="editor"]')) {
       $textarea = $placeholder.find('#user-template-editor-' + key + ' textarea[data-ft-label]')
 
-      $element.html($textarea.val())
+      $element.html(jsBackend.ckeditor.getData($textarea))
 
       if (jsData.Core.preferred_editor === 'ck-editor') {
         // destroy the editor
@@ -1175,7 +1190,7 @@ jsBackend.pages.extras = {
         jsBackend.pages.template.original = false
 
         // close dialog
-        $('#confirmDeleteBlock').modal('hide')
+        jsBackend.modal.hide($('#confirmDeleteBlock'))
 
         // set focus to add block button after modal is closed
         $('#confirmDeleteBlock').on('hidden.bs.modal', function (e) {
@@ -1183,7 +1198,7 @@ jsBackend.pages.extras = {
         })
       })
 
-      $('#confirmDeleteBlock').modal('show')
+      jsBackend.modal.show($('#confirmDeleteBlock'))
     }
   },
 
@@ -1254,7 +1269,7 @@ jsBackend.pages.extras = {
     visible = !visible
 
     // change visibility state
-    checkbox.attr('checked', visible)
+    checkbox.prop('checked', visible)
 
     // remove current visibility indicators
     $(this).find('.fa').removeClass('fa-eye fa-eye-slash')
@@ -1263,10 +1278,10 @@ jsBackend.pages.extras = {
     // toggle visibility indicators
     if (visible) {
       $(this).find('.fa').addClass('fa-eye')
-      $(this).find('.sr-only').html(jsBackend.locale.lbl('Hide'))
+      $(this).find('.visually-hidden').html(jsBackend.locale.lbl('Hide'))
     } else {
       $(this).find('.fa').addClass('fa-eye-slash')
-      $(this).find('.sr-only').html(jsBackend.locale.lbl('Show'))
+      $(this).find('.visually-hidden').html(jsBackend.locale.lbl('Show'))
       $(this).closest('*[data-block-id]').addClass('templateDisabled')
     }
   },
@@ -1391,7 +1406,7 @@ jsBackend.pages.template = {
       var extraType = $('input[id^=blockExtraType]', this).val()
       var extraData = $('input[id^=blockExtraData]', this).val()
       var position = $('input[id^=blockPosition]', this).val()
-      var visible = $('input[id^=blockVisible]', this).attr('checked')
+      var visible = $('input[id^=blockVisible]', this).is(':checked')
 
       // skip default (base) block (= continue)
       if (index === 0) return true
@@ -1435,7 +1450,7 @@ jsBackend.pages.template = {
       }
 
       // close modal
-      $('#changeTemplate').modal('hide')
+      jsBackend.modal.hide($('#changeTemplate'))
     })
   }
 }
@@ -1446,179 +1461,108 @@ jsBackend.pages.template = {
 jsBackend.pages.tree = {
   // init, something like a constructor
   init: function () {
-    if ($('#tree div').length === 0) return false
+    var $trees = $('#tree [data-tree]')
+    if ($trees.length === 0) return false
 
-    // add "treeHidden"-class on leafs that are hidden, only for browsers that don't support opacity
-    if (!jQuery.support.opacity) $('#tree ul li[rel="hidden"]').addClass('treeHidden')
+    $trees.each(function () {
+      var $tree = $(this)
 
-    var openedIds = []
-    if (typeof pageID !== 'undefined') {
-      // get parents
-      var parents = $('#page-' + pageID).parents('li')
-
-      // init var
-      openedIds = ['page-' + pageID]
-
-      // add parents
-      for (var i = 0; i < parents.length; i++) {
-        openedIds.push($(parents[i]).prop('id'))
-      }
-    }
-
-    // add home if needed
-    if (!utils.array.inArray('page-1', openedIds)) openedIds.push('page-1')
-
-    var options = {
-      ui: {theme_name: 'fork'},
-      opened: openedIds,
-      rules: {
-        multiple: false,
-        multitree: 'all',
-        drag_copy: false
-      },
-      lang: {loading: utils.string.ucfirst(jsBackend.locale.lbl('Loading'))},
-      callback: {
-        beforemove: jsBackend.pages.tree.beforeMove,
-        onselect: jsBackend.pages.tree.onSelect,
-        onmove: jsBackend.pages.tree.onMove
-      },
-      plugins: {
-        cookie: {prefix: 'jstree_', types: {selected: false}, options: {path: '/', secure: window.location.protocol === 'https:'}}
-      }
-    }
-
-    // create tree
-    $('#tree div').tree(options)
-
-    // layout fix for the tree
-    $('.tree li.open').each(function () {
-      // if the so-called open-element doesn't have any childs we should replace the open-class.
-      if ($(this).find('ul').length === 0) $(this).removeClass('open').addClass('leaf')
+      $tree
+        .on('state_ready.jstree', function (e, data) {
+          if (typeof pageID !== 'undefined') data.instance.select_node('page-' + pageID, true)
+        })
+        // activate_node fires on every click, select_node not when the page that is already selected is clicked
+        .on('activate_node.jstree', jsBackend.pages.tree.onSelect)
+        .on('move_node.jstree copy_node.jstree', jsBackend.pages.tree.onMove)
+        .jstree({
+          core: {
+            multiple: false,
+            check_callback: jsBackend.pages.tree.checkCallback,
+            themes: {dots: true}
+          },
+          plugins: ['dnd', 'state', 'types'],
+          dnd: {
+            copy: false,
+            is_draggable: jsBackend.tree.isDraggable
+          },
+          state: {
+            key: 'fork_pages_' + $tree.data('tree'),
+            filter: jsBackend.tree.filterState
+          },
+          types: {
+            default: {icon: 'fa-regular fa-file'},
+            page: {icon: 'fa-regular fa-file'},
+            home: {icon: 'fa-regular fa-file'},
+            hidden: {icon: 'fa-regular fa-file'},
+            direct_action: {icon: 'fa-regular fa-file'},
+            error: {icon: 'fa-solid fa-triangle-exclamation'},
+            sitemap: {icon: 'fa-solid fa-sitemap'},
+            redirect: {icon: 'fa-solid fa-arrow-up-right-from-square'}
+          }
+        })
     })
 
-    // set the item selected
-    if (typeof selectedId !== 'undefined') $('#' + selectedId).addClass('selected')
-
-    jsBackend.pages.tree.toggleJsTreeCollapse()
+    jsBackend.tree.toggleCollapse($trees)
   },
 
-  // before an item will be moved we have to do some checks
-  beforeMove: function (node, refNode, type, tree) {
-    // get pageID that has to be moved
-    var parentPageID
-    var currentPageID = $(node).prop('id').replace('page-', '')
-    if (typeof refNode === 'undefined') {
-      parentPageID = 0
-    } else {
-      parentPageID = $(refNode).prop('id').replace('page-', '')
-    }
+  // runs synchronously on every drag hover and before every move, so it only reads the rendered attributes
+  checkCallback: function (operation, node, parent, position, more) {
+    // a move to another tree copies the node and then deletes the original
+    if (operation === 'delete_node') return true
+    if (operation !== 'move_node' && !(operation === 'copy_node' && more && more.is_multi)) return false
+    if (node.li_attr['data-allow-move'] === 'false') return false
 
-    // home is a special item
-    if (parentPageID === '1') {
-      if (type === 'before') return false
-      if (type === 'after') return false
-    }
+    // the main navigation has the home page as its only root
+    if (parent.id === $.jstree.root) return this.element.data('tree') !== 'main'
 
-    // init var
-    var result = false
-
-    // make the call
-    $.ajax({
-      async: false, // important that this isn't asynchronous
-      data: {
-        fork: {action: 'GetInfo'},
-        id: currentPageID
-      },
-      error: function (XMLHttpRequest, textStatus, errorThrown) {
-        if (jsBackend.debug) window.alert(textStatus)
-        result = false
-      },
-      success: function (json, textStatus) {
-        if (json.code !== 200) {
-          if (jsBackend.debug) window.alert(textStatus)
-          result = false
-        } else {
-          if (json.data.allow_move) result = true
-        }
-      }
-    })
-
-    // return
-    return result
+    return parent.li_attr['data-allow-children'] !== 'false'
   },
 
   // when an item is selected
-  onSelect: function (node, tree) {
+  onSelect: function (e, data) {
+    // only a click redirects, not the selection on page load
+    if (!data.event) return
+
     // get current and new URL
     var currentPageURL = window.location.pathname + window.location.search
-    var newPageURL = $(node).find('a').prop('href')
+    var newPageURL = data.node.a_attr.href
 
     // only redirect if destination isn't the current one.
     if (typeof newPageURL !== 'undefined' && newPageURL !== currentPageURL) window.location = newPageURL
   },
 
-  // when an item is moved
-  onMove: function (node, refNode, type, tree, rollback) {
-    // get the tree
-    tree = tree.container.data('tree')
+  // when an item is moved, within a tree (move_node) or to another tree (copy_node)
+  onMove: function (e, data) {
+    if (jsBackend.tree.isRollingBack) return
 
-    // get pageID that has to be moved
-    var currentPageID = $(node).prop('id').replace('page-', '')
-
-    // get pageID wheron the page has been dropped
-    var droppedOnPageID
-    if (typeof refNode === 'undefined') {
-      droppedOnPageID = 0
-    } else {
-      droppedOnPageID = $(refNode).prop('id').replace('page-', '')
-    }
+    var drop = jsBackend.tree.getDrop(data)
 
     // make the call
     $.ajax({
       data: {
         fork: {action: 'Move'},
-        id: currentPageID,
-        dropped_on: droppedOnPageID,
-        type: type,
-        tree: tree
+        id: data.node.li_attr['data-id'],
+        dropped_on: drop.droppedOn,
+        type: drop.type,
+        tree: data.instance.element.data('tree')
       },
-      success: function (json, textStatus) {
-        if (json.code !== 200) {
-          if (jsBackend.debug) window.alert(textStatus)
+      success: function (json) {
+        // show message
+        jsBackend.messages.add('success', jsBackend.locale.msg('PageIsMoved').replace('%1$s', json.data.title))
+      },
+      error: function () {
+        // show message
+        jsBackend.messages.add('danger', jsBackend.locale.err('CantBeMoved'))
 
-          // show message
-          jsBackend.messages.add('danger', jsBackend.locale.err('CantBeMoved'))
+        // the copied node and the deleted original can't be moved back, reload the trees instead
+        if (data.is_multi) {
+          window.location.reload()
 
-          // rollback
-          $.tree.rollback(rollback)
-        } else {
-          // show message
-          jsBackend.messages.add('success', jsBackend.locale.msg('PageIsMoved').replace('%1$s', json.data.title))
+          return
         }
+
+        jsBackend.tree.rollback(data)
       }
-    })
-  },
-
-  toggleJsTreeCollapse: function () {
-    $('[data-role="toggle-js-tree-collapse"]').on('click', function () {
-      var $this = $(this)
-      $this.toggleClass('tree-collapsed')
-      var collapsed = $this.hasClass('tree-collapsed')
-      var $buttonText = $('[data-role="toggle-js-tree-collapse-text"]')
-
-      if (collapsed) {
-        $buttonText.text(jsBackend.locale.lbl('OpenTreeNavigation'))
-        $.each($('#tree div'), function (index, element) {
-          $.tree.reference($(element).attr('id')).close_all()
-        })
-
-        return
-      }
-
-      $buttonText.text(jsBackend.locale.lbl('CloseTreeNavigation'))
-      $.each($('#tree div'), function (index, element) {
-        $.tree.reference($(element).attr('id')).open_all()
-      })
     })
   }
 }

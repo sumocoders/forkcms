@@ -1,7 +1,7 @@
 /**
  * Backend related objects
  */
-/* global CKEDITOR, FileReader, Bloodhound */
+/* global CKEDITOR, FileReader, TomSelect, bootstrap */
 
 var jsBackend =
   {
@@ -111,7 +111,7 @@ var jsBackend =
           var textStatus = jsBackend.locale.err('SomethingWentWrong')
 
           // get real message
-          if (typeof XMLHttpRequest.responseText !== 'undefined') textStatus = $.parseJSON(XMLHttpRequest.responseText).message
+          if (typeof XMLHttpRequest.responseText !== 'undefined') textStatus = JSON.parse(XMLHttpRequest.responseText).message
 
           // show message
           jsBackend.messages.add('danger', textStatus)
@@ -141,9 +141,9 @@ jsBackend.navigation = {
 
   mobile: function () {
     var navbarWidth = this.calculateNavbarWidth()
-    var $navbarNav = $('.navbar-default .navbar-nav')
+    var $navbarNav = $('.navbar-main .navbar-nav')
 
-    $('.navbar-default .navbar-nav').css('width', navbarWidth)
+    $('.navbar-main .navbar-nav').css('width', navbarWidth)
 
     $('.js-nav-prev').on('click', function (e) {
       e.preventDefault()
@@ -159,7 +159,7 @@ jsBackend.navigation = {
   },
 
   resize: function () {
-    var $navbarNav = $('.navbar-default .navbar-nav')
+    var $navbarNav = $('.navbar-main .navbar-nav')
     var navbarWidth = this.calculateNavbarWidth()
     var windowWidth = this.calculateWindowWidth()
 
@@ -198,28 +198,29 @@ jsBackend.navigation = {
   },
 
   tooltip: function () {
-    var $tooltip = $('[data-toggle="tooltip-nav"]')
+    var $tooltip = $('[data-bs-toggle="tooltip-nav"]')
     var $wrapper = $('.main-wrapper')
 
     if ($tooltip.length > 0) {
-      $tooltip.tooltip({
-        trigger: 'manual'
+      $tooltip.each(function () {
+        bootstrap.Tooltip.getOrCreateInstance(this, {
+          trigger: 'manual'
+        })
       })
 
-      $tooltip.on('mouseover', function (e) {
+      $tooltip.on('mouseenter', function () {
         if ($wrapper.hasClass('navigation-collapsed') && $(window).width() > 787) {
-          var $target = $(e.target)
-          $target.tooltip('show')
+          bootstrap.Tooltip.getOrCreateInstance(this).show()
         }
       })
-      $tooltip.on('mouseout', function (e) {
-        $(e.target).tooltip('hide')
+      $tooltip.on('mouseleave', function () {
+        bootstrap.Tooltip.getOrCreateInstance(this).hide()
       })
     }
   },
 
   setControls: function (offset) {
-    var $navbarNav = $('.navbar-default .navbar-nav')
+    var $navbarNav = $('.navbar-main .navbar-nav')
     var rightOffset = this.calculateOffset(offset)
 
     if ((parseInt($navbarNav.css('left')) + offset) >= 0) {
@@ -240,12 +241,12 @@ jsBackend.navigation = {
   },
 
   calculateNavbarWidth: function () {
-    var $navItem = $('.navbar-default .nav-item')
+    var $navItem = $('.navbar-main .nav-item')
     return $navItem.width() * $navItem.length
   },
 
   calculateOffset: function (offset) {
-    var $navbarNav = $('.navbar-default .navbar-nav')
+    var $navbarNav = $('.navbar-main .navbar-nav')
     return this.calculateWindowWidth() - this.calculateNavbarWidth() - parseInt($navbarNav.css('left')) - offset
   }
 }
@@ -418,10 +419,9 @@ jsBackend.ckeditor = {
   loadEditorsInCollections: function () {
     $('[data-addfield=collection]').on('collection-field-added', function (event, formCollectionItem) {
       jsBackend.ckeditor.prepare()
-      $(formCollectionItem).find('textarea.inputEditor, textarea.inputEditorError').ckeditor(
-        jsBackend.ckeditor.callback,
-        $.extend({}, jsBackend.ckeditor.defaultConfig)
-      )
+      $(formCollectionItem).find('textarea.inputEditor, textarea.inputEditorError').each(function () {
+        jsBackend.ckeditor.replace(this)
+      })
     })
   },
 
@@ -457,11 +457,46 @@ jsBackend.ckeditor = {
   },
 
   load: function () {
-    // extend the editor config
-    var editorConfig = $.extend({}, jsBackend.ckeditor.defaultConfig)
-
     // bind on inputEditor and inputEditorError
-    $('textarea.inputEditor, textarea.inputEditorError').ckeditor(jsBackend.ckeditor.callback, editorConfig)
+    $('textarea.inputEditor, textarea.inputEditorError').each(function () {
+      jsBackend.ckeditor.replace(this)
+    })
+  },
+
+  // replace a textarea with an editor, unless it already has one
+  replace: function (element) {
+    if (jsBackend.ckeditor.getEditor(element)) return
+
+    CKEDITOR.replace(element, $.extend({}, jsBackend.ckeditor.defaultConfig))
+  },
+
+  // the editor that replaced this textarea, or null
+  getEditor: function (element) {
+    var $element = $(element)
+
+    if (typeof CKEDITOR === 'undefined' || $element.length === 0) return null
+
+    return CKEDITOR.dom.element.get($element[0]).getEditor()
+  },
+
+  // read the content of a textarea, from its editor when it has one
+  getData: function (element) {
+    var editor = jsBackend.ckeditor.getEditor(element)
+
+    return editor ? editor.getData() : $(element).val()
+  },
+
+  // set the content of a textarea, through its editor when it has one
+  setData: function (element, data) {
+    var editor = jsBackend.ckeditor.getEditor(element)
+
+    if (editor) {
+      editor.setData(data)
+
+      return
+    }
+
+    $(element).val(data)
   },
 
   callback: function () {
@@ -471,7 +506,7 @@ jsBackend.ckeditor = {
     // get the editor
     var editor = evt.editor
 
-    // on initialisation we should force the check, which will be passed in the data-container
+    // on initialisation we should force the check, which will be passed in the data-bs-container
     var forced = (typeof evt.forced === 'boolean') ? evt.forced : false
 
     // was the content changed, or is the check forced?
@@ -551,40 +586,14 @@ jsBackend.ckeditor = {
   },
 
   fallBackBootstrapModals: function () {
-    $.fn.modal.Constructor.prototype.enforceFocus = function () {
-      var modalThis = this
-      $(document).on('focusin.modal', function (e) {
-        // Re-entrancy guard: forcing focus below fires another focusin
-        // synchronously. Without this guard the modal and CKEditor can keep
-        // handing focus back and forth within a single event dispatch until
-        // the call stack overflows (RangeError: Maximum call stack size exceeded).
-        if (modalThis.isEnforcingFocus) {
-          return
-        }
-
-        // Don't enforce focus for a modal that isn't visible. A modal can be
-        // hidden while its focusin handler is still bound (e.g. a second modal
-        // opened from the first, like the user template edit form opened from
-        // the add-block chooser); it would otherwise steal focus from the
-        // inputs in the visible modal.
-        if (!modalThis.$element.is(':visible')) {
-          return
-        }
-
-        // Leave focus alone when it lands anywhere inside a CKEditor instance:
-        // its editing surface and Source view textarea (.cke / .cke_source) and
-        // its dialog popups (.cke_dialog). CKEditor manages focus there itself.
-        var isCkEditorElement = $(e.target).closest('.cke, .cke_source, .cke_dialog').length > 0
-
-        if (modalThis.$element[0] !== e.target &&
-          !modalThis.$element.has(e.target).length &&
-          !isCkEditorElement) {
-          modalThis.isEnforcingFocus = true
-          modalThis.$element.focus()
-          modalThis.isEnforcingFocus = false
-        }
-      })
-    }
+    // Bootstrap 5 traps the focus inside an open modal with a document focusin listener. CKEditor renders its
+    // editing surface, Source view and dialogs outside the modal, so stop that listener for focus inside CKEditor.
+    // This listener is bound before any modal opens, so it runs before the one Bootstrap binds on show.
+    document.addEventListener('focusin', function (e) {
+      if ($(e.target).closest('.cke, .cke_source, .cke_dialog').length > 0) {
+        e.stopImmediatePropagation()
+      }
+    })
   }
 }
 
@@ -747,7 +756,7 @@ jsBackend.controls = {
         $confirmation.find('.jsConfirmationSubmit').attr('href', $(this).attr('href'))
 
         // open dialog
-        $confirmation.modal('show')
+        jsBackend.modal.show($confirmation)
       }
     })
   },
@@ -872,11 +881,11 @@ jsBackend.controls = {
           var element = $this.closest('.jsMassAction').find('select[name=action] option:selected')
 
           // if the rel-attribute exists we should show the dialog
-          if (typeof element.data('target') !== 'undefined') {
+          if (typeof element.data('bs-target') !== 'undefined') {
             // get id
-            var id = element.data('target')
+            var id = element.data('bs-target')
 
-            $(id).modal('show')
+            jsBackend.modal.show($(id))
           } else {
             // no confirm
             $closestForm.submit()
@@ -1187,17 +1196,17 @@ jsBackend.effects = {
 
   // Adds classes to collapsible panels
   panels: function () {
-    $('.panel .collapse').on({
+    $('.card .collapse').on({
       'show.bs.collapse': function () {
         // Remove open class from other panels
-        $(this).parents('.panel-group').find('.panel').removeClass('open')
+        $(this).parents('.fork-collapse-group').find('.card').removeClass('open')
 
         // Add open class to active panel
-        $(this).parent('.panel').addClass('open')
+        $(this).parent('.card').addClass('open')
       },
       'hide.bs.collapse': function () {
         // Remove open class from closed panel
-        $(this).parent('.panel').removeClass('open')
+        $(this).parent('.card').removeClass('open')
       }
     })
   }
@@ -1213,11 +1222,9 @@ jsBackend.forms = {
   init: function () {
     jsBackend.forms.placeholders() // make sure this is done before focusing the first field
     jsBackend.forms.focusFirstField()
-    jsBackend.forms.datefields()
     jsBackend.forms.submitWithLinks()
     jsBackend.forms.tagsInput()
     jsBackend.forms.meta()
-    jsBackend.forms.datePicker()
     jsBackend.forms.bootstrapTabFormValidation()
     jsBackend.forms.imagePreview()
   },
@@ -1248,7 +1255,7 @@ jsBackend.forms = {
       var invalidTabId = $invalidField.closest('.tab-pane').attr('id')
 
       // Find the link that corresponds to the pane and have it show
-      $('a[href=#' + invalidTabId + '], [data-target=#' + invalidTabId + ']').tab('show')
+      jsBackend.tabs.show($('a[href="#' + invalidTabId + '"], [data-bs-target="#' + invalidTabId + '"]'))
       $invalidField.focus()
     })
   },
@@ -1291,126 +1298,6 @@ jsBackend.forms = {
       }
 
       $(this.dataset.baseFieldSelector).doMeta(options)
-    })
-  },
-
-  datefields: function () {
-    // variables
-    var dayNames = [
-      jsBackend.locale.loc('DayLongSun'), jsBackend.locale.loc('DayLongMon'), jsBackend.locale.loc('DayLongTue'),
-      jsBackend.locale.loc('DayLongWed'), jsBackend.locale.loc('DayLongThu'), jsBackend.locale.loc('DayLongFri'),
-      jsBackend.locale.loc('DayLongSat')
-    ]
-    var dayNamesMin = [
-      jsBackend.locale.loc('DayShortSun'), jsBackend.locale.loc('DayShortMon'), jsBackend.locale.loc('DayShortTue'),
-      jsBackend.locale.loc('DayShortWed'), jsBackend.locale.loc('DayShortThu'), jsBackend.locale.loc('DayShortFri'),
-      jsBackend.locale.loc('DayShortSat')
-    ]
-    var dayNamesShort = [
-      jsBackend.locale.loc('DayShortSun'), jsBackend.locale.loc('DayShortMon'), jsBackend.locale.loc('DayShortTue'),
-      jsBackend.locale.loc('DayShortWed'), jsBackend.locale.loc('DayShortThu'), jsBackend.locale.loc('DayShortFri'),
-      jsBackend.locale.loc('DayShortSat')
-    ]
-    var monthNames = [
-      jsBackend.locale.loc('MonthLong1'), jsBackend.locale.loc('MonthLong2'), jsBackend.locale.loc('MonthLong3'),
-      jsBackend.locale.loc('MonthLong4'), jsBackend.locale.loc('MonthLong5'), jsBackend.locale.loc('MonthLong6'),
-      jsBackend.locale.loc('MonthLong7'), jsBackend.locale.loc('MonthLong8'), jsBackend.locale.loc('MonthLong9'),
-      jsBackend.locale.loc('MonthLong10'), jsBackend.locale.loc('MonthLong11'), jsBackend.locale.loc('MonthLong12')
-    ]
-    var monthNamesShort = [
-      jsBackend.locale.loc('MonthShort1'), jsBackend.locale.loc('MonthShort2'), jsBackend.locale.loc('MonthShort3'),
-      jsBackend.locale.loc('MonthShort4'), jsBackend.locale.loc('MonthShort5'), jsBackend.locale.loc('MonthShort6'),
-      jsBackend.locale.loc('MonthShort7'), jsBackend.locale.loc('MonthShort8'), jsBackend.locale.loc('MonthShort9'),
-      jsBackend.locale.loc('MonthShort10'), jsBackend.locale.loc('MonthShort11'), jsBackend.locale.loc('MonthShort12')
-    ]
-    var $inputDatefieldNormal = $('.inputDatefieldNormal')
-    var $inputDatefieldFrom = $('.inputDatefieldFrom')
-    var $inputDatefieldTill = $('.inputDatefieldTill')
-    var $inputDatefieldRange = $('.inputDatefieldRange')
-
-    $('.inputDatefieldNormal, .inputDatefieldFrom, .inputDatefieldTill, .inputDatefieldRange').datepicker(
-      {
-        dayNames: dayNames,
-        dayNamesMin: dayNamesMin,
-        dayNamesShort: dayNamesShort,
-        hideIfNoPrevNext: true,
-        monthNames: monthNames,
-        monthNamesShort: monthNamesShort,
-        nextText: jsBackend.locale.lbl('Next'),
-        prevText: jsBackend.locale.lbl('Previous'),
-        showAnim: 'slideDown'
-      })
-
-    // the default, nothing special
-    $inputDatefieldNormal.each(function () {
-      // variables
-      var $this = $(this)
-
-      // get data
-      var data = $(this).data()
-      var value = $(this).val()
-
-      // set options
-      $this.datepicker('option',
-        {
-          dateFormat: data.mask,
-          firstDate: data.firstday
-        }).datepicker('setDate', value)
-    })
-
-    // date fields that have a certain start date
-    $inputDatefieldFrom.each(function () {
-      // variables
-      var $this = $(this)
-
-      // get data
-      var data = $(this).data()
-      var value = $(this).val()
-
-      // set options
-      $this.datepicker('option',
-        {
-          dateFormat: data.mask,
-          firstDay: data.firstday,
-          minDate: new Date(parseInt(data.startdate.split('-')[0], 10), parseInt(data.startdate.split('-')[1], 10) - 1, parseInt(data.startdate.split('-')[2], 10))
-        }).datepicker('setDate', value)
-    })
-
-    // date fields that have a certain end date
-    $inputDatefieldTill.each(function () {
-      // variables
-      var $this = $(this)
-
-      // get data
-      var data = $(this).data()
-      var value = $(this).val()
-
-      // set options
-      $this.datepicker('option',
-        {
-          dateFormat: data.mask,
-          firstDay: data.firstday,
-          maxDate: new Date(parseInt(data.enddate.split('-')[0], 10), parseInt(data.enddate.split('-')[1], 10) - 1, parseInt(data.enddate.split('-')[2], 10))
-        }).datepicker('setDate', value)
-    })
-
-    // date fields that have a certain range
-    $inputDatefieldRange.each(function () {
-      // variables
-      var $this = $(this)
-
-      // get data
-      var data = $(this).data()
-      var value = $(this).val()
-
-      // set options
-      $this.datepicker('option',
-        {
-          dateFormat: data.mask,
-          firstDay: data.firstday,
-          minDate: new Date(parseInt(data.startdate.split('-')[0], 10), parseInt(data.startdate.split('-')[1], 10) - 1, parseInt(data.startdate.split('-')[2], 10), 0, 0, 0, 0),
-          maxDate: new Date(parseInt(data.enddate.split('-')[0], 10), parseInt(data.enddate.split('-')[1], 10) - 1, parseInt(data.enddate.split('-')[2], 10), 23, 59, 59)
-        }).datepicker('setDate', value)
     })
   },
 
@@ -1526,36 +1413,58 @@ jsBackend.forms = {
     }
   },
 
-  // add tagsinput to the correct input fields
+  // turn the comma separated tags fields into a Tom Select tag picker, suggesting the existing tags
   tagsInput: function () {
-    if ($('.js-tags-input').length > 0) {
-      var allTags = new Bloodhound({
-        datumTokenizer: Bloodhound.tokenizers.whitespace,
-        queryTokenizer: Bloodhound.tokenizers.whitespace,
-        prefetch: {
-          url: '/backend/ajax',
-          prepare: function (settings) {
-            settings.type = 'POST'
-            settings.data = {fork: {module: 'Tags', action: 'GetAllTags'}}
-            return settings
-          },
-          cache: false,
-          filter: function (list) {
-            list = list.data
-            return list
-          }
-        }
-      })
+    // every tag picker on the page shares one request for the existing tags
+    var tagsRequest = null
 
-      allTags.initialize()
-      $('.js-tags-input').tagsinput({
-        tagClass: 'label label-primary',
-        typeaheadjs: {
-          name: 'Tags',
-          source: allTags.ttAdapter()
+    $('.js-tags-input').each(function () {
+      // eslint-disable-next-line no-new
+      new TomSelect(this, {
+        create: true,
+        createOnBlur: true,
+        persist: false,
+        delimiter: ',',
+        plugins: ['remove_button'],
+        valueField: 'value',
+        labelField: 'value',
+        searchField: ['value'],
+        preload: 'focus',
+        // the tags load once, so filter on every keystroke: with the default 300ms throttle a quick Enter picks a stale option
+        refreshThrottle: 0,
+        // Tom Select keeps the typed text after adding a tag, clear it so the next tag starts empty
+        onItemAdd: function () {
+          this.setTextboxValue('')
+          this.refreshOptions(false)
+        },
+        load: function (query, callback) {
+          var tomSelect = this
+
+          if (tagsRequest === null) {
+            tagsRequest = $.ajax({
+              data: {fork: {module: 'Tags', action: 'GetAllTags'}},
+              // a custom error handler also keeps the global ajax error message away
+              error: function () {
+                // forget the failed request so the next load tries again
+                tagsRequest = null
+              }
+            })
+          }
+
+          tagsRequest
+            .done(function (json) {
+              // the full list is loaded once, Tom Select filters it while typing
+              tomSelect.settings.load = null
+              callback($.map(json.data, function (tag) {
+                return {value: tag}
+              }))
+            })
+            .fail(function () {
+              callback()
+            })
         }
       })
-    }
+    })
   },
 
   // show a warning when people are leaving the
@@ -1592,6 +1501,15 @@ jsBackend.forms = {
       // initialize
       var $this = $(this)
 
+      // the textarea behind an editor only gets the content on submit, ask the editor instead
+      var editor = jsBackend.ckeditor.getEditor(this)
+      if (editor) {
+        changed = editor.checkDirty()
+
+        // stop looking when it changed
+        return !changed
+      }
+
       // compare values
       if ($this.data('initial-value') !== $this.val()) {
         if (typeof $this.data('initial-value') === 'undefined' && $this.val() === '') {
@@ -1607,15 +1525,6 @@ jsBackend.forms = {
 
     // return if needed
     if (changed) return jsBackend.locale.msg('ValuesAreChanged')
-  },
-
-  // Add date pickers to the appropriate input elements
-  datePicker: function () {
-    $('input[data-role="fork-datepicker"]').each(
-      function (index, datePickerElement) {
-        $(datePickerElement).datepicker()
-      }
-    )
   }
 }
 
@@ -1637,7 +1546,6 @@ jsBackend.layout = {
       $(this).parent().removeClass('hover')
     })
 
-    jsBackend.layout.showBrowserWarning()
     jsBackend.layout.dataGrid()
 
     if ($('.dataFilter').length > 0) jsBackend.layout.dataFilter()
@@ -1667,59 +1575,9 @@ jsBackend.layout = {
 
   // data grid layout
   dataGrid: function () {
-    if (jQuery.browser.msie) {
-      $('.jsDataGrid tr td:last-child').addClass('lastChild')
-      $('.jsDataGrid tr td:first-child').addClass('firstChild')
-    }
-
     // dynamic striping
     $('.dynamicStriping.jsDataGrid tr:nth-child(2n)').addClass('even')
     $('.dynamicStriping.jsDataGrid tr:nth-child(2n+1)').addClass('odd')
-  },
-
-  // if the browser isn't supported, show a warning
-  showBrowserWarning: function () {
-    var showWarning = false
-    var version = ''
-
-    // check firefox
-    if (jQuery.browser.mozilla) {
-      // get version
-      version = parseInt(jQuery.browser.version.substr(0, 3).replace(/\./g, ''))
-
-      // lower than 19?
-      if (version < 19) showWarning = true
-    }
-
-    // check opera
-    if (jQuery.browser.opera) {
-      // get version
-      version = parseInt(jQuery.browser.version.substr(0, 1))
-
-      // lower than 9?
-      if (version < 9) showWarning = true
-    }
-
-    // check safari, should be webkit when using 1.4
-    if (jQuery.browser.safari) {
-      // get version
-      version = parseInt(jQuery.browser.version.substr(0, 3))
-
-      // lower than 1.4?
-      if (version < 400) showWarning = true
-    }
-
-    // check IE
-    if (jQuery.browser.msie) {
-      // get version
-      version = parseInt(jQuery.browser.version.substr(0, 1))
-
-      // lower or equal than 6
-      if (version <= 6) showWarning = true
-    }
-
-    // show warning if needed
-    if (showWarning) $('#showBrowserWarning').show()
   }
 }
 
@@ -1850,9 +1708,7 @@ jsBackend.messages = {
       '<div class="container-fluid">' +
       '<i class="fa fa-' + icon + '" aria-hidden="true"></i>' + ' ' +
       content +
-      '<button type="button" class="close" data-dismiss="alert" aria-label="' + utils.string.ucfirst(jsBackend.locale.lbl('Close')) + '">' +
-      '<span aria-hidden="true" class="fa fa-close"></span>' +
-      '</button>' +
+      '<button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="' + utils.string.ucfirst(jsBackend.locale.lbl('Close')) + '"></button>' +
       '</div>' +
       '</div>'
 
@@ -1878,17 +1734,34 @@ jsBackend.messages = {
 }
 
 /**
+ * Open and close Bootstrap modals through the native API
+ */
+jsBackend.modal = {
+  // target: a selector, an element or a jQuery object, does nothing when it matches nothing (like the jQuery bridge did)
+  show: function (target) {
+    $(target).each(function () {
+      bootstrap.Modal.getOrCreateInstance(this).show()
+    })
+  },
+
+  hide: function (target) {
+    $(target).each(function () {
+      bootstrap.Modal.getOrCreateInstance(this).hide()
+    })
+  }
+}
+
+/**
  * Apply tabs
  */
 jsBackend.tabs = {
   // init, something like a constructor
   init: function () {
     if ($('.nav-tabs').length > 0) {
-      $('.nav-tabs').tab()
 
       $('.tab-content .tab-pane').each(function () {
         if ($(this).find('.formError').length > 0) {
-          $($('.nav-tabs a[href="#' + $(this).attr('id') + '"]').parent()).addClass('has-error')
+          $('.nav-tabs a[href="#' + $(this).attr('id') + '"]').addClass('text-bg-danger')
         }
       })
     }
@@ -1914,8 +1787,86 @@ jsBackend.tabs = {
     // Show tab if the hash is in the url
     var hash = window.location.hash
     if ($(hash).length > 0 && $(hash).hasClass('tab-pane')) {
-      $('a[href="' + hash + '"]').tab('show')
+      jsBackend.tabs.show($('a[href="' + hash + '"]'))
     }
+  },
+
+  // target: a selector, an element or a jQuery object, does nothing when it matches nothing (like the jQuery bridge did)
+  show: function (target) {
+    $(target).each(function () {
+      bootstrap.Tab.getOrCreateInstance(this).show()
+    })
+  }
+}
+
+/**
+ * Shared helpers for the jstree 3 trees of the Pages and MediaLibrary modules
+ */
+jsBackend.tree = {
+  // true while a failed move is undone, so the undo doesn't trigger another move call
+  isRollingBack: false,
+
+  // dnd: an item can be dragged unless the markup forbids it
+  isDraggable: function (nodes) {
+    return nodes.every(function (node) {
+      return node.li_attr['data-allow-move'] !== 'false'
+    })
+  },
+
+  // state: remember the opened items, the selected item comes from the current page
+  filterState: function (state) {
+    delete state.core.selected
+
+    return state
+  },
+
+  // translate a move_node or copy_node event into the dropped_on and type of Fork's move actions
+  getDrop: function (data) {
+    var instance = data.instance
+    var siblings = instance.get_node(data.parent).children
+    var index = siblings.indexOf(data.node.id)
+    var getId = function (nodeId) {
+      return instance.get_node(nodeId).li_attr['data-id']
+    }
+
+    if (index > 0) return {droppedOn: getId(siblings[index - 1]), type: 'after'}
+
+    // a drop inside a parent lands on the first position
+    if (siblings.length > 1) return {droppedOn: getId(siblings[1]), type: 'before'}
+
+    return {droppedOn: data.parent === $.jstree.root ? 0 : getId(data.parent), type: 'inside'}
+  },
+
+  // move a node back after a failed move_node within the same tree
+  rollback: function (data) {
+    // jstree counts the position of a move within the same parent as if the node were still in place
+    var position = data.old_position
+    if (data.old_parent === data.parent && data.old_position > data.position) position++
+
+    jsBackend.tree.isRollingBack = true
+    data.instance.move_node(data.node, data.old_parent, position)
+    jsBackend.tree.isRollingBack = false
+  },
+
+  toggleCollapse: function ($trees) {
+    $('[data-role="toggle-js-tree-collapse"]').on('click', function () {
+      var $this = $(this)
+      $this.toggleClass('tree-collapsed')
+      var collapsed = $this.hasClass('tree-collapsed')
+      var $buttonText = $('[data-role="toggle-js-tree-collapse-text"]')
+
+      $buttonText.text(jsBackend.locale.lbl(collapsed ? 'OpenTreeNavigation' : 'CloseTreeNavigation'))
+      $trees.each(function () {
+        var instance = $.jstree.reference(this)
+        if (collapsed) {
+          instance.close_all()
+
+          return
+        }
+
+        instance.open_all()
+      })
+    })
   }
 }
 
@@ -1927,10 +1878,12 @@ jsBackend.tooltip = {
   init: function () {
     // variables
 
-    var $tooltip = $('[data-toggle="tooltip"]')
+    var $tooltip = $('[data-bs-toggle="tooltip"]')
 
     if ($tooltip.length > 0) {
-      $tooltip.tooltip()
+      $tooltip.each(function () {
+        bootstrap.Tooltip.getOrCreateInstance(this)
+      })
     }
   }
 }
@@ -1990,7 +1943,7 @@ jsBackend.tableSequenceByDragAndDrop = {
       extraParams = extraParams.replace(/'/g, '"')
 
       // we parse it as an object
-      extraParams = $.parseJSON(extraParams)
+      extraParams = JSON.parse(extraParams)
     }
 
     $rows.each(function () {
@@ -2025,7 +1978,7 @@ jsBackend.tableSequenceByDragAndDrop = {
 
         // get real message
         if (typeof XMLHttpRequest.responseText !== 'undefined') {
-          textStatus = $.parseJSON(XMLHttpRequest.responseText).message
+          textStatus = JSON.parse(XMLHttpRequest.responseText).message
         }
 
         jsBackend.messages.add('danger', textStatus)
