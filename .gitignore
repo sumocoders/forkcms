@@ -19,6 +19,7 @@
 /bin/*
 !bin/console
 !bin/generate-parameters-gitlab
+!bin/lint
 /bundles/*
 /css/*.css
 /js/*.js

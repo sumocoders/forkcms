@@ -102,7 +102,45 @@
         ],
         "post-update-cmd": [
             "@auto-scripts"
-        ]
+        ],
+        "lint": [
+            "@lint:css",
+            "@lint:js",
+            "@lint:twig"
+        ],
+        "lint:fix": [
+            "@lint:js:fix",
+            "@lint:twig:fix",
+            "@lint:css:fix"
+        ],
+        "lint:css": [
+            "Composer\\Config::disableProcessTimeout",
+            "bin/lint css"
+        ],
+        "lint:css:fix": [
+            "Composer\\Config::disableProcessTimeout",
+            "bin/lint css --fix"
+        ],
+        "lint:js": [
+            "Composer\\Config::disableProcessTimeout",
+            "bin/lint js"
+        ],
+        "lint:js:fix": [
+            "Composer\\Config::disableProcessTimeout",
+            "bin/lint js --fix"
+        ],
+        "lint:twig": "bin/lint twig",
+        "lint:twig:fix": "bin/lint twig --fix"
+    },
+    "scripts-descriptions": {
+        "lint": "Lints SCSS, JS and Twig with the same tools as CI (Docker required)",
+        "lint:fix": "Applies the automatic fixes for JS, Twig and SCSS, in that order",
+        "lint:css": "Lints CSS and SCSS with the sumocoders/stylelint image",
+        "lint:css:fix": "Fixes CSS and SCSS with the sumocoders/stylelint image",
+        "lint:js": "Lints JS with the sumocoders/standardjs image",
+        "lint:js:fix": "Fixes JS with the sumocoders/standardjs image",
+        "lint:twig": "Lints Twig templates with twig-cs-fixer",
+        "lint:twig:fix": "Fixes Twig templates with twig-cs-fixer"
     },
     "autoload": {
         "psr-4": {

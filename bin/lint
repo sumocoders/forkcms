@@ -1,0 +1,68 @@
+#!/usr/bin/env sh
+# Runs the frontend linters the same way CI does.
+# Usage: bin/lint css|js|twig [--fix] [paths...]
+# Without paths it lints the whole project ("." or "templates/").
+set -eu
+
+usage() {
+    echo "Usage: bin/lint css|js|twig [--fix] [paths...]" >&2
+    exit 64
+}
+
+[ $# -ge 1 ] || usage
+linter="$1"
+shift
+fix=false
+if [ "${1:-}" = "--fix" ]; then
+    fix=true
+    shift
+fi
+
+root="$(cd "$(dirname "$0")/.." && pwd)"
+cd "$root"
+
+if [ "$linter" = "twig" ]; then
+    [ $# -gt 0 ] || set -- templates/
+    if [ "$fix" = true ]; then
+        exec php bin/twig-cs-fixer fix "$@"
+    fi
+    exec php bin/twig-cs-fixer lint "$@"
+fi
+
+case "$linter" in
+    css) image="sumocoders/stylelint:latest" ;;
+    js) image="sumocoders/standardjs:latest" ;;
+    *) usage ;;
+esac
+
+[ $# -gt 0 ] || set -- .
+if [ "$fix" = true ]; then
+    set -- --fix "$@"
+fi
+if [ "$linter" = "css" ]; then
+    set -- --allow-empty-input "$@"
+fi
+
+if ! command -v docker >/dev/null 2>&1; then
+    echo "Docker is not installed: install Docker Desktop or OrbStack and try again." >&2
+    exit 1
+fi
+if ! docker info >/dev/null 2>&1; then
+    echo "Docker is not running: start Docker Desktop or OrbStack and try again." >&2
+    exit 1
+fi
+
+if ! docker pull -q "$image" >/dev/null 2>&1; then
+    if ! docker image inspect "$image" >/dev/null 2>&1; then
+        echo "Cannot pull $image and there is no local copy: check your network and try again." >&2
+        exit 1
+    fi
+    echo "Cannot pull $image, linting with the local copy." >&2
+fi
+
+exec docker run --rm \
+    --user "$(id -u):$(id -g)" \
+    --env HOME=/tmp \
+    --volume "$root":"$root" \
+    --workdir "$root" \
+    "$image" "$@"

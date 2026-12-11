@@ -32,7 +32,6 @@ Test env vars come from `phpunit.xml.dist` (`FORK_ENV=test`, `APP_ENV=test`). CI
 php bin/phpstan analyse                 # level 1, configured in phpstan.dist.neon, scoped to src/
 php bin/phpcs                           # PSR2, scoped to src/, cache in .phpcs-cache
 php bin/phpcbf                          # auto-fix phpcs violations
-php bin/twig-cs-fixer lint templates/   # Twig template lint (Symfony + Twig standards)
 ```
 
 ### Frontend assets
@@ -40,12 +39,21 @@ php bin/twig-cs-fixer lint templates/   # Twig template lint (Symfony + Twig sta
 npm ci
 npm run build           # webpack --config webpack.prod.js (Bootstrap theme + backend, see webpack.backend.js)
 npm run watch           # webpack --watch --config webpack.dev.js
-npm test                # runs `standard` (StandardJS linter, see package.json "standard" config for excluded legacy files)
-stylelint .              # SCSS/CSS lint, config in .stylelintrc
 ```
 
+### Frontend and template linting (Docker required)
+```bash
+composer lint                            # stylelint, StandardJS and twig-cs-fixer, the same images and tools as CI
+composer lint:fix                        # automatic fixes: JS, then Twig, then SCSS
+composer lint:css                        # one linter only; also lint:js and lint:twig, each with a :fix variant
+composer lint:css -- path/to/file.scss   # lint only the given files
+```
+Run `composer lint` before you consider frontend or template work done. Use `lint:fix` for automatic fixes.
+
+`composer lint` runs `bin/lint`, which pulls `sumocoders/stylelint:latest` and `sumocoders/standardjs:latest` before each run. The npm packages `stylelint`, `stylelint-config-standard`, `stylelint-config-standard-scss` and `standard` in `package.json` are only for editor integrations, pinned to the versions inside those images.
+
 ### Console utilities of note (`bin/`)
-`bin/console` (Symfony console), `bin/doctrine` / `bin/doctrine-dbal`, `bin/phpstan`, `bin/phpcs` / `bin/phpcbf`, `bin/twigcs`, `bin/sql-formatter`, `bin/generate-parameters-gitlab` (used by CI to build `parameters.yml`).
+`bin/console` (Symfony console), `bin/doctrine` / `bin/doctrine-dbal`, `bin/phpstan`, `bin/phpcs` / `bin/phpcbf`, `bin/twigcs`, `bin/sql-formatter`, `bin/generate-parameters-gitlab` (used by CI to build `parameters.yml`), `bin/lint` (frontend and Twig linting, see above).
 
 ## Architecture
 
@@ -90,4 +98,4 @@ Fork CMS ships its own installer bundle (`src/ForkCMS/Bundle/InstallerBundle`) p
 - JS: StandardJS (`package.json` `"standard"` block has a long `ignore` list of legacy/vendored JS — don't lint-fix those files opportunistically).
 - SCSS/CSS: stylelint-config-standard-scss with `at-rule-no-unknown`, `no-descending-specificity`, `scss/no-global-function-names` disabled.
 - Twig: twig-cs-fixer with TwigCsFixer + Symfony + Twig standards combined.
-- Indentation: 4 spaces for php/js/yml, 2 spaces for html/twig/xml/tpl (see `.editorconfig`), LF line endings, final newline required.
+- Indentation: 4 spaces for php/yml, 2 spaces for js/css/scss/html/twig/xml/tpl (see `.editorconfig`), LF line endings, final newline required.
