@@ -40,9 +40,10 @@ php bin/twig-cs-fixer lint templates/   # Twig template lint (Symfony + Twig sta
 npm ci
 npm run build           # webpack --config webpack.prod.js (Bootstrap theme + backend, see webpack.backend.js)
 npm run watch           # webpack --watch --config webpack.dev.js
-npm test                # runs `standard` (StandardJS linter, see package.json "standard" config for excluded legacy files)
-stylelint .              # SCSS/CSS lint, config in .stylelintrc
 ```
+
+### Code style checks
+Linting runs on commit through the Sumo CLI pre-commit hook (`sumo hooks:check`) and in the "code quality" stage of `.gitlab-ci.yml`. Locally, `npm test` runs StandardJS and the commands above run the PHP and Twig linters; Stylelint runs in the hook and CI. Check `.gitlab-ci.yml` to see which linters run and with which config, and write code that follows those rules: PHP_CodeSniffer (`phpcs.xml.dist`), PHPStan (`phpstan.dist.neon`), Twig-CS-Fixer (`.twig-cs-fixer.dist.php`), Stylelint (`.stylelintrc`, run with the `sumocoders/stylelint` image) and StandardJS (the `standard` block in `package.json`, run with the `sumocoders/standardjs` image).
 
 ### Console utilities of note (`bin/`)
 `bin/console` (Symfony console), `bin/doctrine` / `bin/doctrine-dbal`, `bin/phpstan`, `bin/phpcs` / `bin/phpcbf`, `bin/twigcs`, `bin/sql-formatter`, `bin/generate-parameters-gitlab` (used by CI to build `parameters.yml`).
