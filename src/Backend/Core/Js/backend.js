@@ -430,6 +430,9 @@ jsBackend.ckeditor = {
       return
     }
 
+    // CKEditor adds this to the url of its plugins and dialogs, a deploy changes it so browsers don't keep old files
+    CKEDITOR.timestamp = jsBackend.data.get('editor.timestamp')
+
     // language options
     jsBackend.ckeditor.defaultConfig.contentsLanguage = jsBackend.current.language
     jsBackend.ckeditor.defaultConfig.language = jsBackend.data.get('editor.language')
