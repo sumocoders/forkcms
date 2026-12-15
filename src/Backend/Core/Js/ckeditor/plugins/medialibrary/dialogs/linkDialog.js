@@ -284,8 +284,10 @@ CKEDITOR.dialog.add(
                 if (initialElement && !initialElement.equals(element)) {
                     // element used for checks
                     element.htmlElement = initialElement.$.outerHTML;
-                    // display element
-                    element.setHtml(initialElement.$.outerHTML);
+                    // display element, an existing link already contains it
+                    if (dialog.insertMode) {
+                        element.setHtml(initialElement.$.outerHTML);
+                    }
                 }
 
                 this.element = element;
