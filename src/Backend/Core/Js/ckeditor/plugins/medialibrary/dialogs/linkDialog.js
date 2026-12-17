@@ -121,8 +121,8 @@ CKEDITOR.dialog.add(
                                     return;
                                 }
 
-                                // fill in display text
-                                if (this.getValue()) {
+                                // fill in display text, setText removes child elements: leave an unchanged text alone
+                                if (this.getValue() && (this.getDialog().insertMode || this.isChanged())) {
                                     element.setText(this.getValue());
                                 }
                             }
@@ -149,7 +149,7 @@ CKEDITOR.dialog.add(
                                         }
 
                                         // set url as text when no display text is given
-                                        if (!element.htmlElement && !element.getText()) {
+                                        if (!element.htmlElement && !element.getHtml()) {
                                             element.setText(this.getValue());
                                         }
 
@@ -280,12 +280,14 @@ CKEDITOR.dialog.add(
                     dialog.setValueOf('tab', initialText.match(urlRegex) ? 'url' : 'displayText', initialText);
                 }
 
-                // save initial element to new a-element
-                if (initialElement) {
+                // save initial element to new a-element, a double click selects the link itself: don't nest it
+                if (initialElement && !initialElement.equals(element)) {
                     // element used for checks
                     element.htmlElement = initialElement.$.outerHTML;
-                    // display element
-                    element.setHtml(initialElement.$.outerHTML);
+                    // display element, an existing link already contains it
+                    if (dialog.insertMode) {
+                        element.setHtml(initialElement.$.outerHTML);
+                    }
                 }
 
                 this.element = element;

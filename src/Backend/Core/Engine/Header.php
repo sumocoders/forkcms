@@ -201,6 +201,7 @@ final class Header extends KernelLoader
 
         $this->jsData->add('site', 'domain', SITE_DOMAIN);
         $this->jsData->add('editor', 'language', $this->getCKEditorLanguage());
+        $this->jsData->add('editor', 'timestamp', (string) filemtime(__DIR__ . '/../Js/ckeditor/ckeditor.js'));
         $this->jsData->add('Core', 'session_timeout', $this->getFirstPossibleSessionTimeout());
 
         if (!empty($this->get('fork.settings')->get('Core', 'theme'))) {
