@@ -67,7 +67,8 @@ class FileType extends AbstractType
             )
             ->addModelTransformer(
                 new CallbackTransformer(
-                    fn(?AbstractFile $file = null) => $file,
+                    // work on a clone: setFile() empties the file name, and doctrine only sees a change if the original keeps it
+                    fn(?AbstractFile $file = null) => $file === null ? null : clone $file,
                     function ($file) use ($options) {
                         if (!$file instanceof AbstractFile && !$file instanceof stdClass) {
                             throw new TransformationFailedException('Invalid class for the file');
