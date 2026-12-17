@@ -150,18 +150,16 @@ abstract class AbstractFile implements \Stringable
      */
     public function upload(): void
     {
-        // check if we have an old image
+        if ($this->hasFile()) {
+            $this->writeFileToDisk();
+
+            $this->file = null;
+        }
+
+        // remove the old file last: if writing the new one fails, the database still points to the old file
         if ($this->oldFileName !== null) {
             $this->removeOldFile();
         }
-
-        if (!$this->hasFile()) {
-            return;
-        }
-
-        $this->writeFileToDisk();
-
-        $this->file = null;
     }
 
     /**
