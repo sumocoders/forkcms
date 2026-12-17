@@ -70,7 +70,8 @@ class ImageType extends AbstractType
             )
             ->addModelTransformer(
                 new CallbackTransformer(
-                    fn(?AbstractImage $image = null) => $image,
+                    // work on a clone: setFile() empties the file name, and doctrine only sees a change if the original keeps it
+                    fn(?AbstractImage $image = null) => $image === null ? null : clone $image,
                     function ($image) use ($options) {
                         if (!$image instanceof AbstractImage && !$image instanceof stdClass) {
                             throw new TransformationFailedException('Invalid class for the image');

@@ -84,13 +84,6 @@ abstract class AbstractImage extends AbstractFile
         }
 
         parent::upload();
-
-        if (static::GENERATE_THUMBNAILS) {
-            Model::get(Thumbnails::class)->generate(
-                FRONTEND_FILES_PATH . '/' . $this->getTrimmedUploadDir(),
-                $this->getAbsolutePath('source')
-            );
-        }
     }
 
     /**
@@ -129,5 +122,12 @@ abstract class AbstractImage extends AbstractFile
     protected function writeFileToDisk(): void
     {
         $this->getFile()->move($this->getUploadRootDir(self::GENERATE_THUMBNAILS ? 'source' : null), $this->fileName);
+
+        if (static::GENERATE_THUMBNAILS) {
+            Model::get(Thumbnails::class)->generate(
+                FRONTEND_FILES_PATH . '/' . $this->getTrimmedUploadDir(),
+                $this->getAbsolutePath('source')
+            );
+        }
     }
 }
